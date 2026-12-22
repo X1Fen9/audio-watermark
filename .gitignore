@@ -1,0 +1,31 @@
+# Python 缓存 / 虚拟环境
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# 运行产物
+webapp/output/
+test_audio/_wm_demo.wav
+webapp/*.log
+deploy/_upload.zip
+deploy/_*.py
+# output/ 只提交测试报告，忽略生成的音频
+/output/**/*.wav
+
+# 根目录下的临时工具
+/tools/
+
+# 本地未提交目录（不进入仓库）
+/_not_submitted/
+/shots/
+
+# 临时文件
+~$*
+_tmp_*
+_probe_*
+Thumbs.db
+.DS_Store

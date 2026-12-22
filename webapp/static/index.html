@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>音频内容保护系统 · 音频取证实验记录</title>
+<link rel="stylesheet" href="/static/style.css?v=19">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 28 28" width="28" height="28" aria-hidden="true">
+      <rect width="28" height="28" rx="7" fill="#1e2226"/>
+      <rect x="5.2" y="13" width="3" height="8" rx="1.5" fill="#61c8b7"/>
+      <rect x="10.5" y="9.5" width="3" height="11.5" rx="1.5" fill="#61c8b7"/>
+      <rect x="15.8" y="6.5" width="3" height="14.5" rx="1.5" fill="#61c8b7"/>
+      <rect x="21.1" y="11.5" width="3" height="9.5" rx="1.5" fill="#61c8b7"/>
+    </svg>
+    <span class="brand-name">音频内容保护</span>
+    <span class="brand-sub">音频取证实验记录</span>
+  </div>
+
+  <nav class="steps" id="tabs" aria-label="功能页面">
+    <button class="tab active" data-tab="embed" type="button" aria-controls="panel-embed" aria-current="page">嵌入水印</button>
+    <button class="tab" data-tab="detect" type="button" aria-controls="panel-detect">检测提取</button>
+    <button class="tab" data-tab="attack" type="button" aria-controls="panel-attack">攻击评测</button>
+  </nav>
+
+  <div class="top-right">
+    <div id="preset-list" class="preset-switch" role="radiogroup" aria-label="参数策略">
+      <button class="preset-btn active" type="button" role="radio" aria-checked="true" data-preset="paper">论文</button>
+      <button class="preset-btn" type="button" role="radio" aria-checked="false" data-preset="best">最佳</button>
+    </div>
+  </div>
+</header>
+
+<label class="sr-only" for="preset">参数预设</label>
+<select id="preset" class="sr-only" aria-label="参数预设" tabindex="-1"></select>
+
+<!-- 兼容旧 JS 契约的隐藏元素，界面上不显示 -->
+<div class="sr-only" aria-hidden="true">
+  <span id="page-eyebrow"></span>
+  <span id="page-title"></span>
+  <span id="page-sub"></span>
+  <span id="param-hint"></span>
+  <span id="preset-note"></span>
+  <span id="sample-chip-value"></span>
+  <span id="foot-info"></span>
+</div>
+
+<main class="page">
+  <!-- ============ 嵌入水印 ============ -->
+  <section class="panel active" id="panel-embed">
+    <div class="screen-head">
+      <h1>嵌入水印</h1>
+      <p>给原始音频写入 56 bit 版权信息，并保留原始、水印、残差波形作为证据。</p>
+    </div>
+    <div class="layout">
+      <div class="main-col">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <div class="file-title">选择原始音频</div>
+              <div class="file-meta">PCM 16-bit WAV · 任意采样率自动转 44.1 kHz · 8–180 s</div>
+            </div>
+          </div>
+          <div class="dropzone" id="dz-embed" tabindex="0" role="button" aria-label="选择或拖入原始 WAV 音频">
+            <input type="file" accept=".wav,audio/wav,audio/x-wav" hidden id="file-embed">
+            <div class="dz-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+              </svg>
+            </div>
+            <div class="dz-copy">
+              <div class="dz-main">拖入 WAV，或点击选择文件</div>
+              <div class="dz-sub">PCM 16-bit WAV，任意采样率；建议 8 s 以上</div>
+            </div>
+          </div>
+          <div class="fileinfo hidden" id="info-embed"></div>
+          <div class="wave-wrap">
+            <canvas class="wave hidden" id="wave-embed" height="116"></canvas>
+          </div>
+          <audio id="audio-embed" controls class="hidden"></audio>
+          <div class="banner hidden" id="embed-notice"></div>
+        </section>
+
+        <section class="card config-row">
+          <div class="field">
+            <label for="payload">版权文本</label>
+            <div class="input-wrap">
+              <input class="text" id="payload" value="UESTC23" maxlength="60" aria-label="版权文本">
+              <span id="payload-count">56 / 56 bit</span>
+            </div>
+            <div class="capacity-meter meter" role="progressbar" aria-label="版权位容量占用" aria-valuemin="0" aria-valuemax="56" aria-valuenow="56">
+              <div class="capacity-fill" id="payload-meter-fill"></div>
+            </div>
+            <p class="muted" id="payload-hint"></p>
+          </div>
+          <button class="btn-primary" id="btn-embed" type="button">嵌入水印</button>
+        </section>
+
+        <section class="result-card hidden" id="result-embed">
+          <div class="res-head">
+            <h2>嵌入结果</h2>
+            <span class="verdict-badge" id="embed-verdict">—</span>
+          </div>
+          <div class="res-hero">
+            <div class="snr">
+              <span>SNR</span>
+              <strong id="embed-hero-snr">—</strong>
+              <em>dB</em>
+            </div>
+            <div class="metrics res-stats" id="metrics-embed"></div>
+          </div>
+          <div class="mini-waves">
+            <div>
+              <div class="label"><i style="background:#5eb8a8"></i>原始信号</div>
+              <canvas class="wave small" id="wave-orig" height="48"></canvas>
+            </div>
+            <div>
+              <div class="label"><i style="background:#4fc38a"></i>水印信号</div>
+              <canvas class="wave small" id="wave-wm" height="48"></canvas>
+            </div>
+            <div>
+              <div class="label"><i style="background:#e0a84b"></i>残差 ×20</div>
+              <canvas class="wave small" id="wave-diff" height="48"></canvas>
+            </div>
+          </div>
+          <div class="result-foot">
+            <details class="bits-box">
+              <summary>写入比特（<span id="bits-len">0</span> bit）</summary>
+              <code id="bits-str"></code>
+            </details>
+          </div>
+        </section>
+      </div>
+
+      <aside class="record-col">
+        <section class="card">
+          <div class="card-head"><h2>本次记录</h2><span class="rec-id">RUN 01</span></div>
+          <dl class="record-list">
+            <div><dt>文件</dt><dd id="rec-file">—</dd></div>
+            <div><dt>策略</dt><dd id="rec-preset">—</dd></div>
+            <div><dt>版权位</dt><dd id="rec-payload">—</dd></div>
+            <div><dt>嵌入帧数</dt><dd id="rec-frames">—</dd></div>
+            <div><dt>耗时</dt><dd id="rec-elapsed">—</dd></div>
+            <div><dt>SNR</dt><dd id="rec-snr">—</dd></div>
+          </dl>
+        </section>
+        <section class="card">
+          <h2>试听对比</h2>
+          <div class="audition">
+            <div class="a-line"><span class="a-name">原始</span><audio id="player-orig" controls></audio></div>
+            <div class="a-line"><span class="a-name">水印</span><audio id="player-wm" controls></audio></div>
+          </div>
+        </section>
+        <section class="card">
+          <h2>输出</h2>
+          <div class="output-btns">
+            <a class="btn-ghost" id="dl-orig" download>下载原始</a>
+            <a class="btn-dark" id="dl-wm" download>下载水印</a>
+          </div>
+          <p class="muted status-line" id="embed-status" aria-live="polite"></p>
+        </section>
+        <button class="btn-primary wide" id="btn-next-detect" type="button">下一步：检测水印 →</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 检测提取 ============ -->
+  <section class="panel" id="panel-detect">
+    <div class="screen-head">
+      <h1>检测提取</h1>
+      <p>不需要原始音频，靠同步码定位起点并提取版权比特。</p>
+    </div>
+    <div class="layout">
+      <div class="main-col">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <div class="file-title">待检测音频</div>
+              <div class="file-meta">水印音频，或经微信/平台二次压缩后转回的 WAV</div>
+            </div>
+          </div>
+          <div class="dropzone" id="dz-detect" tabindex="0" role="button" aria-label="选择或拖入待检测 WAV 音频">
+            <input type="file" accept=".wav,audio/wav,audio/x-wav" hidden id="file-detect">
+            <div class="dz-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 16V4"/><path d="m7 9 5-5 5 5"/><path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+              </svg>
+            </div>
+            <div class="dz-copy">
+              <div class="dz-main">拖入待检测音频，或点击选择文件</div>
+              <div class="dz-sub">PCM 16-bit WAV；不需要原始音频作参照</div>
+            </div>
+          </div>
+          <div class="fileinfo hidden" id="info-detect"></div>
+          <div class="wave-wrap">
+            <canvas class="wave hidden" id="wave-detect" height="104"></canvas>
+          </div>
+          <audio id="audio-detect" controls class="hidden"></audio>
+        </section>
+
+        <section class="card config-row">
+          <div class="field">
+            <label for="payload-detect">原始版权文本（可选，用于计算 BER）</label>
+            <div class="input-wrap">
+              <input class="text" id="payload-detect" placeholder="例如 UESTC23" aria-label="原始版权文本">
+              <span>用于比对</span>
+            </div>
+          </div>
+          <button class="btn-primary" id="btn-detect" type="button">检测并提取</button>
+        </section>
+        <p class="muted status-line" id="detect-status" aria-live="polite"></p>
+
+        <section class="result-card hidden" id="result-detect">
+          <div class="res-head">
+            <h2>检测结论</h2>
+            <span class="verdict-banner neutral" id="detect-verdict">等待检测</span>
+          </div>
+          <div class="detect-verdict-box">
+            <div class="decoded" id="text-detect">—</div>
+            <p class="muted" id="expect-detect">填写原始文本后进行一致性比对。</p>
+          </div>
+          <div class="bit-section">
+            <h3>56 bit 比特矩阵 <span class="muted">· 每 8 bit 一字节，青色为 1</span></h3>
+            <div class="bit-grid" id="bit-grid"></div>
+          </div>
+          <details class="bits-box">
+            <summary>查看原始比特串</summary>
+            <code class="bits" id="bits-detect"></code>
+          </details>
+          <details class="frames-box">
+            <summary>逐帧明细</summary>
+            <div class="table-wrap">
+              <table id="frames-table">
+                <thead><tr>
+                  <th class="num">帧</th><th class="num">同步起点</th><th class="num">汉明距离</th><th>同步判定</th><th class="num">帧 BER</th>
+                </tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+      </div>
+
+      <aside class="record-col">
+        <section class="card">
+          <div class="card-head"><h2>本次记录</h2><span class="rec-id">RUN 02</span></div>
+          <div class="metrics record-metrics" id="metrics-detect"></div>
+          <details class="kv-details">
+            <summary>检测参数</summary>
+            <div class="kv" id="kv-detect"></div>
+          </details>
+        </section>
+        <button class="btn-primary wide" id="btn-next-attack" type="button">下一步：攻击测试 →</button>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============ 攻击评测 ============ -->
+  <section class="panel" id="panel-attack">
+    <div class="screen-head">
+      <h1>攻击评测</h1>
+      <p>对水印音频批量施加真实场景攻击，观察提取是否仍然存活。</p>
+    </div>
+    <div class="layout">
+      <div class="main-col">
+        <section class="card attack-controls-card">
+          <div class="sample-line">
+            <div class="sample-current"><span class="muted">当前样本　</span><span class="s-file" id="attack-source-label">未选择样本</span></div>
+            <div class="sample-actions">
+              <button class="btn-ghost small" id="btn-use-wm" type="button">使用水印音频</button>
+              <label class="btn-ghost small" for="file-attack">上传其它水印音频</label>
+              <input type="file" accept=".wav,audio/wav,audio/x-wav" hidden id="file-attack">
+            </div>
+          </div>
+          <div class="attack-options-row">
+            <label class="payload-inline" for="payload-attack">版权文本
+              <input class="text inline" id="payload-attack" value="UESTC23" placeholder="用于算 BER" aria-label="攻击样本版权文本">
+            </label>
+            <div class="matrix-tools">
+              <button class="btn tiny ghost" id="btn-all" type="button">全选</button>
+              <button class="btn tiny ghost" id="btn-none" type="button">全不选</button>
+              <button class="btn tiny ghost" id="btn-fast" type="button">常用 6 项</button>
+            </div>
+          </div>
+          <div class="attack-grid" id="attack-grid"></div>
+          <div class="banner hidden" id="attack-notice"></div>
+          <div class="run-row">
+            <button class="btn-primary" id="btn-attack" type="button">开始批量攻击</button>
+            <div class="progress hidden" id="attack-progress">
+              <div class="bar" id="attack-bar"></div>
+              <span id="attack-progress-text" aria-live="polite"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card empty-hint" id="attack-empty">
+          <div class="empty-mark" aria-hidden="true">
+            <svg viewBox="0 0 48 48" width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="5" width="38" height="38" rx="9"/>
+              <path d="M13 29h3v7h-3zM20 22h3v14h-3zM27 17h3v19h-3zM34 24h3v12h-3z"/>
+            </svg>
+          </div>
+          <div>
+            <b>等待运行</b>
+            <p class="muted">选好攻击项后点击「开始批量攻击」，结果会逐项显示在这里。</p>
+          </div>
+        </section>
+
+        <section class="result-card hidden" id="result-attack">
+          <div class="res-head">
+            <h2>攻击结果</h2>
+            <span class="muted">判定：BER ≤ 0.05 稳健 · &lt; 0.2 一般 · ≥ 0.2 失效</span>
+          </div>
+          <div class="attack-cards" id="attack-cards"></div>
+          <details class="bars-box">
+            <summary>BER 对比条形图</summary>
+            <div class="bars" id="attack-bars"></div>
+          </details>
+        </section>
+      </div>
+
+      <aside class="record-col">
+        <section class="card">
+          <div class="card-head"><h2>本次记录</h2><span class="rec-id">RUN 03</span></div>
+          <div class="ring-wrap">
+            <div class="ring" id="attack-ring" aria-label="完全通过率"><b id="attack-ring-value">—</b></div>
+            <div class="ring-copy">
+              <b id="attack-verdict">—</b>
+              <span id="attack-hero-note"></span>
+            </div>
+          </div>
+          <div class="metrics record-metrics" id="metrics-attack"></div>
+        </section>
+        <section class="card threshold">
+          <b>通过标准</b>
+          <span>BER ≤ 0.05 且同步检出率 P ≥ 0.99 视为完全通过；点击任意结果行的「下载」可保存对应攻击音频。</span>
+        </section>
+      </aside>
+    </div>
+  </section>
+</main>
+
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app.js?v=19"></script>
+</body>
+</html>
